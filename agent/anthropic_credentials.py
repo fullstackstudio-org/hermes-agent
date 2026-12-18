@@ -61,9 +61,20 @@ def _first_env(*names: str) -> str:
 
 
 def _is_oauth_token(key: str) -> bool:
-    """True for Anthropic OAuth/setup tokens (sk-ant-*, eyJ JWTs, cc-); False for sk-ant-api* Console keys."""
+    """Respect explicit API-key metadata for ambiguous sk-ant-* formats in this profile."""
     if not key or key.startswith("sk-ant-api"):
         return False
+    if key.startswith("sk-ant-") and not key.startswith("sk-ant-oat"):
+        # New Console key formats can share the legacy setup-token prefix. The
+        # user's explicit auth type is stronger evidence than that broad prefix.
+        from hermes_cli.auth import read_credential_pool
+
+        if any(
+            entry.get("auth_type") == "api_key" and entry.get("access_token") == key
+            for entry in read_credential_pool("anthropic")
+            if isinstance(entry, dict)
+        ):
+            return False
     return key.startswith(("sk-ant-", "eyJ", "cc-"))
 
 
